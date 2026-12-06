@@ -608,6 +608,6 @@ Journal : {1}</value>
     <value>Économie d'énergie réglée sur {0}.</value>
   </data>
   <data name="ReportPowerSaving" xml:space="preserve">
-    <value>Économie d'énergie : {0}</value>
+    <value>  Économie d'énergie : {0}</value>
   </data>
 </root>

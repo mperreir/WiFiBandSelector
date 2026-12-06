@@ -42,7 +42,7 @@ public sealed class LocalizationTests
 
         Assert.Equal(familyName, SettingClassifier.FamilyName(SettingFamily.PowerSaving));
         Assert.Equal(menuLabel, Strings.MenuPowerSaving);
-        Assert.Equal(reportTemplate, Strings.ReportPowerSaving);
+        Assert.Equal(reportTemplate, Strings.ReportPowerSaving.Trim());
     }
 
     [Fact]

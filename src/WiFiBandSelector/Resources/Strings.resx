@@ -608,6 +608,6 @@ Log: {1}</value>
     <value>Power saving set to {0}.</value>
   </data>
   <data name="ReportPowerSaving" xml:space="preserve">
-    <value>Power saving: {0}</value>
+    <value>  Power saving: {0}</value>
   </data>
 </root>
