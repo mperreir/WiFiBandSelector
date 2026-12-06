@@ -1,11 +1,11 @@
 {
-  "name": "Realtek RTL8852BE (à confirmer sur les ProBook)",
+  "name": "Realtek RTL8852BE",
   "driverDesc": "Realtek RTL8852BE WiFi 6 802.11ax PCIe Adapter",
   "keyPath": "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}\\0004",
   "ifType": 71,
   "params": [
     {
-      "keyword": "PreferredBand",
+      "keyword": "PreferBand",
       "paramDesc": "Preferred Band",
       "default": "0",
       "current": "0",
@@ -18,7 +18,7 @@
       ]
     },
     {
-      "keyword": "RoamingAggressiveness",
+      "keyword": "RegRoamLevel",
       "paramDesc": "Roaming Aggressiveness",
       "default": "3",
       "current": "3",

@@ -11,18 +11,6 @@ public static class Diagnostics
 {
     public static string BuildReport()
     {
-        var sb = new StringBuilder();
-        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
-        var now = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture);
-
-        sb.AppendLine(Strings.ReportTitle.FormatWith(version));
-        sb.AppendLine(Strings.ReportDate.FormatWith(now));
-        sb.AppendLine(Strings.ReportWindows.FormatWith(RuntimeInformation.OSDescription, Environment.OSVersion.Version));
-        sb.AppendLine(Strings.ReportArchitecture.FormatWith(RuntimeInformation.ProcessArchitecture, RuntimeInformation.OSArchitecture));
-        sb.AppendLine(Strings.ReportElevated.FormatWith(Interop.IsElevated ? Strings.Yes : Strings.No));
-        sb.AppendLine(Strings.ReportSettings.FormatWith(AppPaths.SettingsFile));
-        sb.AppendLine();
-
         List<DriverSnapshot> snapshots;
         try
         {
@@ -30,9 +18,20 @@ public static class Diagnostics
         }
         catch (Exception ex)
         {
-            sb.AppendLine(Strings.ReportDiscoveryFailed.FormatWith(ex));
-            return sb.ToString();
+            var failed = new StringBuilder();
+            AppendHeader(failed);
+            failed.AppendLine(Strings.ReportDiscoveryFailed.FormatWith(ex));
+            return failed.ToString();
         }
+
+        return BuildReport(snapshots);
+    }
+
+    /// <summary>Builds a report for already collected snapshots; used by the tests.</summary>
+    internal static string BuildReport(IReadOnlyList<DriverSnapshot> snapshots, bool includeHostSections = true)
+    {
+        var sb = new StringBuilder();
+        AppendHeader(sb);
 
         if (snapshots.Count == 0)
         {
@@ -46,15 +45,32 @@ public static class Diagnostics
             sb.AppendLine();
         }
 
-        sb.AppendLine(Strings.ReportAllInterfaces);
-        AppendAllInterfaces(sb);
-        sb.AppendLine();
+        if (includeHostSections)
+        {
+            sb.AppendLine(Strings.ReportAllInterfaces);
+            AppendAllInterfaces(sb);
+            sb.AppendLine();
 
-        sb.AppendLine(Strings.ReportLogTail);
-        foreach (var line in Logger.Tail(60))
-            sb.AppendLine($"  {line}");
+            sb.AppendLine(Strings.ReportLogTail);
+            foreach (var line in Logger.Tail(60))
+                sb.AppendLine($"  {line}");
+        }
 
         return sb.ToString();
+    }
+
+    private static void AppendHeader(StringBuilder sb)
+    {
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+        var now = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture);
+
+        sb.AppendLine(Strings.ReportTitle.FormatWith(version));
+        sb.AppendLine(Strings.ReportDate.FormatWith(now));
+        sb.AppendLine(Strings.ReportWindows.FormatWith(RuntimeInformation.OSDescription, Environment.OSVersion.Version));
+        sb.AppendLine(Strings.ReportArchitecture.FormatWith(RuntimeInformation.ProcessArchitecture, RuntimeInformation.OSArchitecture));
+        sb.AppendLine(Strings.ReportElevated.FormatWith(Interop.IsElevated ? Strings.Yes : Strings.No));
+        sb.AppendLine(Strings.ReportSettings.FormatWith(AppPaths.SettingsFile));
+        sb.AppendLine();
     }
 
     private static void AppendAdapter(StringBuilder sb, DriverSnapshot snapshot)
@@ -65,6 +81,11 @@ public static class Diagnostics
         sb.AppendLine(Strings.ReportGuid.FormatWith(snapshot.NetCfgInstanceId ?? Strings.Unknown));
         sb.AppendLine(Strings.ReportKey.FormatWith(snapshot.KeyPath));
         sb.AppendLine(Strings.ReportIfType.FormatWith(snapshot.IfType));
+        sb.AppendLine(Strings.ReportDriverVersion.FormatWith(snapshot.DriverVersion ?? Strings.Unknown));
+        sb.AppendLine(Strings.ReportDriverDate.FormatWith(snapshot.DriverDate ?? Strings.Unknown));
+        sb.AppendLine(Strings.ReportInfPath.FormatWith(snapshot.InfPath ?? Strings.Unknown));
+        sb.AppendLine(Strings.ReportProvider.FormatWith(snapshot.ProviderName ?? Strings.Unknown));
+        sb.AppendLine(Strings.ReportHardwareId.FormatWith(snapshot.HardwareId ?? Strings.Unknown));
 
         var status = snapshot.InterfaceGuid is Guid guid ? WlanApi.QueryStatus(guid) : WlanStatus.Disconnected;
         sb.AppendLine(status.Connected
@@ -104,6 +125,43 @@ public static class Diagnostics
             {
                 var marker = string.Equals(choice.Code, param.CurrentValue, StringComparison.OrdinalIgnoreCase) ? " ←" : string.Empty;
                 sb.AppendLine($"        {choice.Code} = {choice.Label}{marker}");
+            }
+        }
+
+        // Parameters the driver declares without an enum are invisible in the menus,
+        // but they can still hold vendor switches such as power saving.
+        var otherParams = snapshot.Params
+            .Where(p => !p.IsEnum)
+            .OrderBy(p => p.Keyword, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        sb.AppendLine();
+        sb.AppendLine(Strings.ReportOtherParams);
+        if (otherParams.Count == 0)
+        {
+            sb.AppendLine(Strings.ReportNone);
+        }
+        else
+        {
+            foreach (var param in otherParams)
+            {
+                sb.AppendLine(Strings.ReportOtherParamDesc.FormatWith(param.Keyword, param.DisplayName));
+                sb.AppendLine(Strings.ReportOtherParamValues.FormatWith(
+                    param.CurrentValue ?? Strings.Absent, param.DefaultValue ?? Strings.Absent));
+            }
+        }
+
+        sb.AppendLine();
+        sb.AppendLine(Strings.ReportRegistryValues);
+        if (snapshot.RegistryValues.Count == 0)
+        {
+            sb.AppendLine(Strings.ReportNone);
+        }
+        else
+        {
+            foreach (var value in snapshot.RegistryValues)
+            {
+                sb.AppendLine(Strings.ReportRegistryValue.FormatWith(value.Name, value.Kind, value.Value));
             }
         }
 

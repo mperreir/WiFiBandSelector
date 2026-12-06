@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -17,6 +18,14 @@ public static class AdapterDiscovery
     private const int IfTypeIeee80211 = 71;
 
     private static readonly Regex InstanceNamePattern = new(@"^\d{4}$", RegexOptions.Compiled);
+
+    /// <summary>Driver plumbing already printed in the report header.</summary>
+    private static readonly string[] StructuralValues =
+    {
+        "DriverDesc", "DriverVersion", "DriverDate", "InfPath", "ProviderName",
+        "MatchingDeviceId", "NetCfgInstanceId", "ComponentId", "Characteristics",
+        "*IfType", "*MediaType", "*PhysicalMediaType",
+    };
 
     /// <summary>Physical 802.11 adapters found, sorted by name.</summary>
     public static List<DriverSnapshot> Discover()
@@ -111,9 +120,15 @@ public static class AdapterDiscovery
             {
                 KeyPath = keyPath,
                 DriverDesc = driverDesc.Length == 0 ? instanceName : driverDesc,
+                DriverVersion = ReadText(instanceKey, "DriverVersion"),
+                DriverDate = ReadText(instanceKey, "DriverDate"),
+                InfPath = ReadText(instanceKey, "InfPath"),
+                ProviderName = ReadText(instanceKey, "ProviderName"),
+                HardwareId = ReadText(instanceKey, "MatchingDeviceId"),
                 NetCfgInstanceId = instanceKey.GetValue("NetCfgInstanceId")?.ToString(),
                 IfType = ifType,
                 Params = parameters,
+                RegistryValues = ReadRegistryValues(instanceKey, parameters),
             };
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
@@ -176,6 +191,52 @@ public static class AdapterDiscovery
             return null;
         }
     }
+
+    /// <summary>Reads the adapter's direct values that are not advanced parameters.</summary>
+    private static List<DriverRegistryValue> ReadRegistryValues(
+        RegistryKey instanceKey, IReadOnlyList<DriverParam> parameters)
+    {
+        var values = new List<DriverRegistryValue>();
+        var declared = new HashSet<string>(parameters.Select(p => p.Keyword), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var name in instanceKey.GetValueNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
+        {
+            if (name.Length == 0 || declared.Contains(name))
+                continue;
+            if (StructuralValues.Contains(name, StringComparer.OrdinalIgnoreCase))
+                continue;
+
+            try
+            {
+                var kind = instanceKey.GetValueKind(name);
+                var raw = instanceKey.GetValue(name);
+
+                // Binary blobs are not settings and would only bloat the report.
+                if (raw is null or byte[])
+                    continue;
+
+                var text = kind == RegistryValueKind.MultiString && raw is string[] lines
+                    ? string.Join(" | ", lines)
+                    : Convert.ToString(raw, CultureInfo.InvariantCulture) ?? string.Empty;
+
+                values.Add(new DriverRegistryValue
+                {
+                    Name = name,
+                    Kind = kind.ToString(),
+                    Value = text,
+                });
+            }
+            catch (Exception ex)
+            {
+                Logger.Write(Strings.LogValueUnreadable.FormatWith(name, ex.Message));
+            }
+        }
+
+        return values;
+    }
+
+    private static string? ReadText(RegistryKey key, string name) =>
+        key.GetValue(name)?.ToString()?.Trim();
 
     private static int CompareChoices(SettingChoice a, SettingChoice b)
     {

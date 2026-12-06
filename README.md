@@ -6,8 +6,9 @@ settings the driver already declares in the registry; it changes no driver or Wi
 sends no data anywhere.
 
 > Target devices: two HP ProBook 440 G9 laptops used by students. Developed and verified on a
-> MediaTek MT7921 adapter; classification is generic and works with other drivers, but the
-> ProBooks (Realtek) still need validation with a diagnostic report.
+> MediaTek MT7921 adapter; classification is generic and works with other drivers. The ProBooks
+> (Realtek RTL8852BE) expose a band preference and roaming but no hard lock or power-saving enum;
+> the diagnostic report records the driver version and hidden settings so this can be confirmed.
 
 ## Language
 
@@ -19,14 +20,14 @@ messages, logs and diagnostic reports.
 
 ## Installation (for students)
 
-1. Download `WiFiBandSelector-Setup-0.3.1.exe` from the
+1. Download `WiFiBandSelector-Setup-0.3.2.exe` from the
    [Releases](https://github.com/mperreir/WiFiBandSelector/releases) page.
 2. If Windows shows "Windows protected your PC", click **More info** and then **Run anyway**
    (the executable is not code-signed).
 3. Run the file, answer **Yes** to the UAC prompt and then **Finish**.
 4. The .NET 8 Desktop Runtime is downloaded and installed automatically if needed (an Internet
    connection is required). Otherwise use
-   `WiFiBandSelector-Setup-0.3.1.exe /RUNTIME=C:\path\to\windowsdesktop-runtime-win-x64.exe`.
+   `WiFiBandSelector-Setup-0.3.2.exe /RUNTIME=C:\path\to\windowsdesktop-runtime-win-x64.exe`.
 5. A Wi-Fi icon appears near the clock; the application starts at every logon, for all accounts.
    A **WiFiBandSelector** shortcut is also available in the Start menu.
 
@@ -69,8 +70,11 @@ For a headless report:
 & "C:\Program Files\WiFiBandSelector\WiFiBandSelector.exe" /report "$env:TEMP\report.txt"
 ```
 
-The report lists the adapter, the recognized families, the associated band, all `enum` values of
-the driver and the classification notes. An adapter without a band keyword is reported as
+The report lists the adapter, its driver version, date, INF, provider and hardware ID, the
+recognized families, the associated band, all `enum` values of the driver, the parameters without
+an `enum` (including the current and default values) and the adapter registry values that are not
+declared as parameters. Those last two sections expose vendor switches that never appear in the
+menu, such as Realtek power saving. An adapter without a band keyword is reported as
 "unsupported": that is a normal result, not a bug.
 
 For a headless write (support only, requires elevation):
@@ -85,8 +89,8 @@ The family is `preference`, `lock`, `roaming` or `powersaving` (the French alias
 
 ## Known limitations
 
-- **Realtek RTL8852BE**: the exact keyword names still need confirmation on the ProBooks; the
-  report will show whether the classification needs adjusting.
+- **Realtek RTL8852BE**: the observed driver exposes `PreferBand` and `RegRoamLevel` but no hard
+  band lock and no power-saving `enum`; the report shows whether another driver package adds them.
 - **Intel AX211**: no usable lock (`Wireless Mode` would reduce throughput); only the preference
   is offered.
 - **Roaming**: without several access points on the same SSID, this setting has no effect.

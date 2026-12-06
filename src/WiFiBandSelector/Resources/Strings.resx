@@ -384,6 +384,9 @@ Log: {1}</value>
   <data name="LogParamUnreadable" xml:space="preserve">
     <value>Parameter {0} unreadable: {1}</value>
   </data>
+  <data name="LogValueUnreadable" xml:space="preserve">
+    <value>Registry value {0} unreadable: {1}</value>
+  </data>
   <data name="LogInterfaceEnumFailed" xml:space="preserve">
     <value>Could not enumerate interfaces: {0}</value>
   </data>
@@ -493,6 +496,21 @@ Log: {1}</value>
   <data name="ReportIfType" xml:space="preserve">
     <value>  IfType: {0}</value>
   </data>
+  <data name="ReportDriverVersion" xml:space="preserve">
+    <value>  Driver version: {0}</value>
+  </data>
+  <data name="ReportDriverDate" xml:space="preserve">
+    <value>  Driver date: {0}</value>
+  </data>
+  <data name="ReportInfPath" xml:space="preserve">
+    <value>  Driver INF: {0}</value>
+  </data>
+  <data name="ReportProvider" xml:space="preserve">
+    <value>  Provider: {0}</value>
+  </data>
+  <data name="ReportHardwareId" xml:space="preserve">
+    <value>  Hardware ID: {0}</value>
+  </data>
   <data name="ReportConnection" xml:space="preserve">
     <value>  Connection: {0} (profile &quot;{1}&quot;, BSSID {2})</value>
   </data>
@@ -525,6 +543,24 @@ Log: {1}</value>
   </data>
   <data name="ReportCurrentDefault" xml:space="preserve">
     <value>        current = {0}; default = {1}</value>
+  </data>
+  <data name="ReportOtherParams" xml:space="preserve">
+    <value>  Driver parameters without an enum (not shown in the menu):</value>
+  </data>
+  <data name="ReportOtherParamDesc" xml:space="preserve">
+    <value>    {0} — « {1} »</value>
+  </data>
+  <data name="ReportOtherParamValues" xml:space="preserve">
+    <value>        current = {0}; default = {1}</value>
+  </data>
+  <data name="ReportRegistryValues" xml:space="preserve">
+    <value>  Adapter registry values not declared as parameters:</value>
+  </data>
+  <data name="ReportRegistryValue" xml:space="preserve">
+    <value>    {0} [{1}] = {2}</value>
+  </data>
+  <data name="ReportNone" xml:space="preserve">
+    <value>        (none)</value>
   </data>
   <data name="ReportNotes" xml:space="preserve">
     <value>  Classification notes:</value>

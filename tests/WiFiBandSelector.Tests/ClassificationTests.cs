@@ -8,7 +8,7 @@ public sealed class ClassificationTests
     [Theory]
     [InlineData("mediatek-mt7921", "PreferredBand", "BandSelection", "RoamIndicateTh", "LowPowerEnable")]
     [InlineData("intel-ax211", "RoamingPreferredBandType", null, "RoamingAggressiveness", null)]
-    [InlineData("realtek-rtl8852be", "PreferredBand", null, "RoamingAggressiveness", null)]
+    [InlineData("realtek-rtl8852be", "PreferBand", null, "RegRoamLevel", null)]
     [InlineData("exotic-band-mode", "RadioMode", null, null, null)]
     [InlineData("no-band", null, null, "RoamingAggressiveness", null)]
     public void Fixture_is_classified_as_expected(

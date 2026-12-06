@@ -384,6 +384,9 @@ Journal : {1}</value>
   <data name="LogParamUnreadable" xml:space="preserve">
     <value>Paramètre {0} illisible : {1}</value>
   </data>
+  <data name="LogValueUnreadable" xml:space="preserve">
+    <value>Valeur de registre {0} illisible : {1}</value>
+  </data>
   <data name="LogInterfaceEnumFailed" xml:space="preserve">
     <value>Énumération des interfaces impossible : {0}</value>
   </data>
@@ -493,6 +496,21 @@ Journal : {1}</value>
   <data name="ReportIfType" xml:space="preserve">
     <value>  IfType : {0}</value>
   </data>
+  <data name="ReportDriverVersion" xml:space="preserve">
+    <value>  Version du pilote : {0}</value>
+  </data>
+  <data name="ReportDriverDate" xml:space="preserve">
+    <value>  Date du pilote : {0}</value>
+  </data>
+  <data name="ReportInfPath" xml:space="preserve">
+    <value>  INF du pilote : {0}</value>
+  </data>
+  <data name="ReportProvider" xml:space="preserve">
+    <value>  Fournisseur : {0}</value>
+  </data>
+  <data name="ReportHardwareId" xml:space="preserve">
+    <value>  ID matériel : {0}</value>
+  </data>
   <data name="ReportConnection" xml:space="preserve">
     <value>  Connexion : {0} (profil « {1} », BSSID {2})</value>
   </data>
@@ -525,6 +543,24 @@ Journal : {1}</value>
   </data>
   <data name="ReportCurrentDefault" xml:space="preserve">
     <value>        courant = {0} ; défaut = {1}</value>
+  </data>
+  <data name="ReportOtherParams" xml:space="preserve">
+    <value>  Paramètres du pilote sans enum (absents du menu) :</value>
+  </data>
+  <data name="ReportOtherParamDesc" xml:space="preserve">
+    <value>    {0} — « {1} »</value>
+  </data>
+  <data name="ReportOtherParamValues" xml:space="preserve">
+    <value>        courant = {0} ; défaut = {1}</value>
+  </data>
+  <data name="ReportRegistryValues" xml:space="preserve">
+    <value>  Valeurs de registre de la carte non déclarées comme paramètres :</value>
+  </data>
+  <data name="ReportRegistryValue" xml:space="preserve">
+    <value>    {0} [{1}] = {2}</value>
+  </data>
+  <data name="ReportNone" xml:space="preserve">
+    <value>        (aucun)</value>
   </data>
   <data name="ReportNotes" xml:space="preserve">
     <value>  Notes de classement :</value>

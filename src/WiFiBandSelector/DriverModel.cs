@@ -160,17 +160,31 @@ public sealed class AdapterCapabilities
     };
 }
 
+/// <summary>A direct value of the adapter registry key, kept for diagnostics.</summary>
+public sealed class DriverRegistryValue
+{
+    public required string Name { get; init; }
+    public required string Kind { get; init; }
+    public required string Value { get; init; }
+}
+
 /// <summary>Snapshot of an adapter and its parameters, live or replayed from a fixture.</summary>
 public sealed class DriverSnapshot
 {
     public required string KeyPath { get; init; }
     public required string DriverDesc { get; init; }
+    public string? DriverVersion { get; init; }
+    public string? DriverDate { get; init; }
+    public string? InfPath { get; init; }
+    public string? ProviderName { get; init; }
+    public string? HardwareId { get; init; }
     public string? NetCfgInstanceId { get; init; }
     public int IfType { get; init; }
     public string? InterfaceAlias { get; set; }
     public Guid? InterfaceGuid { get; set; }
     public bool InterfaceUp { get; set; }
     public required IReadOnlyList<DriverParam> Params { get; init; }
+    public IReadOnlyList<DriverRegistryValue> RegistryValues { get; init; } = Array.Empty<DriverRegistryValue>();
 
     public DriverParam? Find(string keyword) => Params.FirstOrDefault(
         p => string.Equals(p.Keyword, keyword, StringComparison.OrdinalIgnoreCase));
