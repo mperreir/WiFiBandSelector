@@ -61,6 +61,26 @@ public static class BandInfo
         return null;
     }
 
+    /// <summary>Infers a band from a keyword such as "WifiProtocol_2g" or "WifiProtocol_5g".</summary>
+    public static Band? ParseKeyword(string? keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+            return null;
+
+        var s = keyword.ToLowerInvariant();
+
+        // The band is a token: "2g", "2_4g", "5g", "6g". Requiring a non-letter after
+        // the digit keeps unrelated names such as "SupportMACRandom" out.
+        if (Regex.IsMatch(s, @"(?<![\d])(2[._ -]?4|2)[._ -]?g(?![a-z])"))
+            return Band.Band24;
+        if (Regex.IsMatch(s, @"(?<![\d])5[._ -]?g(?![a-z])"))
+            return Band.Band5;
+        if (Regex.IsMatch(s, @"(?<![\d])6[._ -]?g(?![a-z])"))
+            return Band.Band6;
+
+        return null;
+    }
+
     public static Band? FromFrequencyMhz(int mhz) => mhz <= 0
         ? null
         : mhz < 2500 ? Band.Band24
@@ -121,6 +141,12 @@ public sealed class DriverSetting
     public required IReadOnlyList<SettingChoice> Choices { get; init; }
     public string? DefaultCode { get; init; }
 
+    /// <summary>Set when the lock is built from per-band radio mode parameters.</summary>
+    public ProtocolLock? ProtocolLock { get; init; }
+
+    /// <summary>True for an undocumented vendor registry value read outside the driver enum.</summary>
+    public bool IsRaw { get; init; }
+
     /// <summary>Current code, re-read from the registry on every refresh.</summary>
     public string CurrentCode { get; internal set; } = string.Empty;
 
@@ -135,6 +161,65 @@ public sealed class DriverSetting
         c => string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase));
 
     public SettingChoice? FindDefault() => DefaultCode is null ? null : WithCode(DefaultCode);
+}
+
+/// <summary>One per-band radio mode parameter, used to build a hard lock.</summary>
+public sealed class ProtocolSwitch
+{
+    public required Band Band { get; init; }
+    public required string Keyword { get; init; }
+
+    /// <summary>Driver code that turns this band's radio mode off.</summary>
+    public required string DisableCode { get; init; }
+
+    /// <summary>Driver code that keeps this band's radio mode on.</summary>
+    public required string EnableCode { get; init; }
+
+    public string CurrentValue { get; internal set; } = string.Empty;
+
+    public bool IsEnabled => !string.Equals(CurrentValue, DisableCode, StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// Hard lock assembled from two or more per-band radio mode parameters: locking to a
+/// band disables the radio mode of every other band. The lock is only engaged when
+/// exactly one band remains enabled.
+/// </summary>
+public sealed class ProtocolLock
+{
+    public const string AllCode = "all";
+
+    public ProtocolLock(IReadOnlyList<ProtocolSwitch> switches) => Switches = switches;
+
+    public IReadOnlyList<ProtocolSwitch> Switches { get; }
+
+    /// <summary>Lock code matching the current switch values, or empty when partial.</summary>
+    public string Evaluate()
+    {
+        var enabled = Switches.Where(s => s.IsEnabled).Select(s => s.Band).Distinct().ToList();
+        var disabled = Switches.Where(s => !s.IsEnabled).Select(s => s.Band).Distinct().ToList();
+
+        if (disabled.Count == 0)
+            return AllCode;
+
+        return enabled.Count == 1 ? BandCode(enabled[0]) : string.Empty;
+    }
+
+    public static string BandCode(Band band) => band switch
+    {
+        Band.Band24 => "2.4",
+        Band.Band5 => "5",
+        Band.Band6 => "6",
+        _ => string.Empty,
+    };
+
+    public static Band? BandFromCode(string? code) => code?.Trim().ToLowerInvariant() switch
+    {
+        "2.4" or "2,4" or "2.4g" or "2,4g" or "2g" or "24" => Band.Band24,
+        "5" or "5g" => Band.Band5,
+        "6" or "6g" => Band.Band6,
+        _ => null,
+    };
 }
 
 /// <summary>Result of classifying an adapter's parameters.</summary>
@@ -220,6 +305,14 @@ public static class SettingClassifier
         ["powersavingmode"] = SettingFamily.PowerSaving,
     };
 
+    /// <summary>Labels that switch a per-band radio mode off.</summary>
+    private static readonly Regex DisabledLabelPattern = new(
+        @"^(disabl|desactiv|désactiv|off\b|aucun|none)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>Vendor registry values known to hold a power-saving switch.</summary>
+    private static readonly string[] VendorPowerSavingNames = { "LpsEn" };
+
     public static bool IsBlacklisted(string keyword)
     {
         var k = keyword.ToLowerInvariant();
@@ -254,7 +347,9 @@ public static class SettingClassifier
         return null;
     }
 
-    public static AdapterCapabilities Classify(IEnumerable<DriverParam> parameters)
+    public static AdapterCapabilities Classify(
+        IEnumerable<DriverParam> parameters,
+        IReadOnlyList<DriverRegistryValue>? registryValues = null)
     {
         var notes = new List<string>();
         var candidates = new List<(DriverParam Param, SettingFamily Family)>();
@@ -298,9 +393,6 @@ public static class SettingClassifier
                 candidates.Add((byLabel[0], SettingFamily.Preference));
         }
 
-        foreach (var p in unclassified)
-            notes.Add(Strings.NoteUnrecognized.FormatWith(p.Keyword, p.DisplayName));
-
         DriverSetting? Best(SettingFamily family)
         {
             var list = candidates.Where(c => c.Family == family).ToList();
@@ -335,15 +427,162 @@ public static class SettingClassifier
             return setting;
         }
 
+        // A driver without a band-lock enum may still let the radio mode of each band
+        // be switched off. Build the hard lock from those per-band parameters.
+        var lockSetting = Best(SettingFamily.Lock)
+                          ?? BuildProtocolLock(unclassified, notes);
+
+        foreach (var p in unclassified)
+            notes.Add(Strings.NoteUnrecognized.FormatWith(p.Keyword, p.DisplayName));
+
+        // The enum is the intended interface; only fall back to a known vendor value
+        // when the driver exposes no power-saving enum.
+        var powerSaving = Best(SettingFamily.PowerSaving)
+                          ?? DetectVendorPowerSaving(registryValues);
+
+        if (powerSaving is { IsRaw: true })
+            notes.Add(Strings.NoteVendorPowerSaving.FormatWith(powerSaving.Keyword, powerSaving.Title));
+
         return new AdapterCapabilities
         {
             Preference = Best(SettingFamily.Preference),
-            Lock = Best(SettingFamily.Lock),
+            Lock = lockSetting,
             Roaming = Best(SettingFamily.Roaming),
-            PowerSaving = Best(SettingFamily.PowerSaving),
+            PowerSaving = powerSaving,
             Notes = notes,
         };
     }
+
+    /// <summary>
+    /// Builds a hard lock from per-band radio mode parameters such as
+    /// <c>WifiProtocol_2g</c> / <c>WifiProtocol_5g</c>. Consumed parameters are removed
+    /// from <paramref name="unclassified"/> so they are not reported as unrecognized.
+    /// </summary>
+    private static DriverSetting? BuildProtocolLock(List<DriverParam> unclassified, List<string> notes)
+    {
+        var switches = new List<ProtocolSwitch>();
+        var consumed = new List<DriverParam>();
+
+        foreach (var p in unclassified)
+        {
+            if (!p.IsEnum || p.Choices.Count < 2)
+                continue;
+
+            var band = BandInfo.ParseKeyword(p.Keyword) ?? BandInfo.ParseLabel(p.ParamDesc);
+            if (band is null || !LooksLikeRadioMode(p))
+                continue;
+
+            var disable = p.Choices.FirstOrDefault(c => IsDisabledLabel(c.DisplayLabel));
+            if (disable is null)
+                continue;
+
+            var enabled = p.Choices
+                .Where(c => !string.Equals(c.Code, disable.Code, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (enabled.Count == 0)
+                continue;
+
+            var enable = enabled.FirstOrDefault(c =>
+                             string.Equals(c.Code, p.DefaultValue, StringComparison.OrdinalIgnoreCase))
+                         ?? enabled.OrderByDescending(c => int.TryParse(c.Code, out var n) ? n : -1).First();
+
+            if (switches.Any(s => s.Band == band))
+                continue;
+
+            switches.Add(new ProtocolSwitch
+            {
+                Band = band.Value,
+                Keyword = p.Keyword,
+                DisableCode = disable.Code,
+                EnableCode = enable.Code,
+                CurrentValue = p.CurrentValue ?? enable.Code,
+            });
+            consumed.Add(p);
+        }
+
+        if (switches.Select(s => s.Band).Distinct().Count() < 2)
+            return null;
+
+        foreach (var p in consumed)
+            unclassified.Remove(p);
+
+        switches.Sort((a, b) => a.Band.CompareTo(b.Band));
+        var protocol = new ProtocolLock(switches);
+
+        notes.Add(Strings.NoteProtocolLock.FormatWith(
+            string.Join(" + ", switches.Select(s => s.Keyword))));
+
+        var choices = switches
+            .Select(s => new SettingChoice(
+                ProtocolLock.BandCode(s.Band),
+                Strings.MenuLockOnly.FormatWith(BandInfo.Describe(s.Band))))
+            .Append(new SettingChoice(ProtocolLock.AllCode, Strings.MenuLockAllBands))
+            .ToList();
+
+        return new DriverSetting
+        {
+            Family = SettingFamily.Lock,
+            Keyword = string.Join("/", switches.Select(s => s.Keyword)),
+            Title = Strings.LockProtocolTitle,
+            Choices = choices,
+            DefaultCode = ProtocolLock.AllCode,
+            CurrentCode = protocol.Evaluate(),
+            ProtocolLock = protocol,
+        };
+    }
+
+    private static bool LooksLikeRadioMode(DriverParam p)
+    {
+        var text = $"{p.Keyword} {p.ParamDesc}".ToLowerInvariant();
+        return text.Contains("protocol") || text.Contains("mode") ||
+               text.Contains("radio") || text.Contains("802.11");
+    }
+
+    private static bool IsDisabledLabel(string label) =>
+        DisabledLabelPattern.IsMatch(label.Trim());
+
+    private static DriverSetting? DetectVendorPowerSaving(IReadOnlyList<DriverRegistryValue>? registryValues)
+    {
+        if (registryValues is null || registryValues.Count == 0)
+            return null;
+
+        foreach (var name in VendorPowerSavingNames)
+        {
+            var value = registryValues.FirstOrDefault(
+                v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (value is null)
+                continue;
+
+            var current = value.Value.Trim();
+            var choices = new List<SettingChoice>
+            {
+                new("0", Strings.VendorPowerSavingOff),
+                new("2", Strings.VendorPowerSavingOn),
+            };
+
+            if (current.Length > 0 && current != "0" && current != "2")
+                choices.Add(new SettingChoice(
+                    current, Strings.VendorPowerSavingCurrent.FormatWith(current)));
+
+            return new DriverSetting
+            {
+                Family = SettingFamily.PowerSaving,
+                Keyword = value.Name,
+                Title = VendorPowerSavingTitle(value.Name),
+                Choices = choices,
+                DefaultCode = "2",
+                CurrentCode = current,
+                IsRaw = true,
+            };
+        }
+
+        return null;
+    }
+
+    private static string VendorPowerSavingTitle(string name) =>
+        string.Equals(name, "LpsEn", StringComparison.OrdinalIgnoreCase)
+            ? Strings.PowerSavingRealtekTitle
+            : name;
 
     public static string FamilyName(SettingFamily family) => family switch
     {

@@ -30,6 +30,12 @@ internal static class Fixture
                 CurrentValue = p.Current,
                 Choices = p.Choices.Select(c => new SettingChoice(c.Code, c.Label)).ToList(),
             }).ToList(),
+            RegistryValues = file.RegistryValues.Select(v => new DriverRegistryValue
+            {
+                Name = v.Name,
+                Kind = v.Kind,
+                Value = v.Value,
+            }).ToList(),
         };
     }
 
@@ -45,6 +51,14 @@ internal static class Fixture
         [JsonPropertyName("keyPath")] public string KeyPath { get; set; } = "";
         [JsonPropertyName("ifType")] public int IfType { get; set; } = 71;
         [JsonPropertyName("params")] public List<ParamModel> Params { get; set; } = new();
+        [JsonPropertyName("registryValues")] public List<RegistryValueModel> RegistryValues { get; set; } = new();
+    }
+
+    private sealed class RegistryValueModel
+    {
+        [JsonPropertyName("name")] public string Name { get; set; } = "";
+        [JsonPropertyName("kind")] public string Kind { get; set; } = "String";
+        [JsonPropertyName("value")] public string Value { get; set; } = "";
     }
 
     private sealed class ParamModel

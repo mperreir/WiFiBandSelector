@@ -98,7 +98,7 @@ internal static class Program
                             ?? throw new InvalidOperationException(Strings.CliNoAdapter);
 
             var controller = new BandController(
-                snapshot, SettingClassifier.Classify(snapshot.Params), settings);
+                snapshot, SettingClassifier.Classify(snapshot.Params, snapshot.RegistryValues), settings);
             var outcome = controller.Apply(family, code);
 
             text = Strings.CliResult.FormatWith(outcome.Status, outcome.Message);

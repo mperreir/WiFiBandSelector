@@ -204,7 +204,7 @@
   <data name="AboutText" xml:space="preserve">
     <value>WiFiBandSelector {0}
 
-Change the adapter&apos;s Wi-Fi band in two clicks: soft preference, hard lock, roaming.
+Change the adapter&apos;s Wi-Fi band in two clicks: soft preference, hard lock, roaming, power saving.
 
 The application only writes settings the driver already exposes. No driver is modified, no data is sent.
 
@@ -609,5 +609,35 @@ Log: {1}</value>
   </data>
   <data name="ReportPowerSaving" xml:space="preserve">
     <value>  Power saving: {0}</value>
+  </data>
+  <data name="MenuLockOnly" xml:space="preserve">
+    <value>Only {0}</value>
+  </data>
+  <data name="MenuLockAllBands" xml:space="preserve">
+    <value>All bands (unlock)</value>
+  </data>
+  <data name="LockProtocolTitle" xml:space="preserve">
+    <value>Radio mode per band</value>
+  </data>
+  <data name="NoteProtocolLock" xml:space="preserve">
+    <value>{0} used as a band lock by disabling the other band</value>
+  </data>
+  <data name="PowerSavingRealtekTitle" xml:space="preserve">
+    <value>Realtek low power state</value>
+  </data>
+  <data name="VendorPowerSavingOff" xml:space="preserve">
+    <value>Low power state off (0)</value>
+  </data>
+  <data name="VendorPowerSavingOn" xml:space="preserve">
+    <value>Driver value (2)</value>
+  </data>
+  <data name="VendorPowerSavingCurrent" xml:space="preserve">
+    <value>Current value ({0})</value>
+  </data>
+  <data name="MenuVendorPowerSavingTip" xml:space="preserve">
+    <value>Vendor value not exposed in Device Manager; &quot;Low power state off&quot; is the recommended setting.</value>
+  </data>
+  <data name="NoteVendorPowerSaving" xml:space="preserve">
+    <value>{0} - &quot;{1}&quot; used for power saving (not declared by the driver)</value>
   </data>
 </root>

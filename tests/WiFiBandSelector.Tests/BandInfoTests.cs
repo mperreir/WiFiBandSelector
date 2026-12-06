@@ -29,6 +29,31 @@ public sealed class BandInfoTests
         Assert.Equal(expected, BandInfo.FromFrequencyMhz(mhz));
 
     [Theory]
+    [InlineData("WifiProtocol_2g", Band.Band24)]
+    [InlineData("WifiProtocol_5g", Band.Band5)]
+    [InlineData("WifiProtocol_6g", Band.Band6)]
+    [InlineData("RadioMode2_4G", Band.Band24)]
+    [InlineData("RadioMode24g", Band.Band24)]
+    [InlineData("WirelessMode", null)]
+    [InlineData("SupportMACRandom", null)]
+    [InlineData("PreferBand", null)]
+    public void Band_is_read_from_a_keyword(string keyword, Band? expected) =>
+        Assert.Equal(expected, BandInfo.ParseKeyword(keyword));
+
+    [Theory]
+    [InlineData("2.4", Band.Band24)]
+    [InlineData("2,4", Band.Band24)]
+    [InlineData("2g", Band.Band24)]
+    [InlineData("5", Band.Band5)]
+    [InlineData("5g", Band.Band5)]
+    [InlineData("6", Band.Band6)]
+    [InlineData("6g", Band.Band6)]
+    [InlineData("all", null)]
+    [InlineData("1", null)]
+    public void Lock_code_maps_to_a_band(string code, Band? expected) =>
+        Assert.Equal(expected, ProtocolLock.BandFromCode(code));
+
+    [Theory]
     [InlineData("1. All Band", "All Band")]
     [InlineData("3. 5G Only", "5G Only")]
     [InlineData("2.4G Only", "2.4G Only")]

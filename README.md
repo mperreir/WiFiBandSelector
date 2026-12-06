@@ -1,14 +1,14 @@
 # WiFiBandSelector
 
 A small Windows notification-area utility that switches a laptop's Wi-Fi band in two clicks:
-**2.4 GHz**, **5 GHz** or **6 GHz** when the driver exposes them. It only writes the advanced
-settings the driver already declares in the registry; it changes no driver or Wi-Fi profile and
-sends no data anywhere.
+**2.4 GHz**, **5 GHz** or **6 GHz** when the driver exposes them. It only writes advanced settings
+already present in the adapter's registry key; it changes no driver or Wi-Fi profile and sends no
+data anywhere.
 
 > Target devices: two HP ProBook 440 G9 laptops used by students. Developed and verified on a
 > MediaTek MT7921 adapter; classification is generic and works with other drivers. The ProBooks
-> (Realtek RTL8852BE) expose a band preference and roaming but no hard lock or power-saving enum;
-> the diagnostic report records the driver version and hidden settings so this can be confirmed.
+> (Realtek RTL8852BE) expose a band preference, roaming and per-band radio modes; since 0.4.0
+> those modes provide a hard lock and the hidden `LpsEn` power-saving value is exposed.
 
 ## Language
 
@@ -20,14 +20,14 @@ messages, logs and diagnostic reports.
 
 ## Installation (for students)
 
-1. Download `WiFiBandSelector-Setup-0.3.2.exe` from the
+1. Download `WiFiBandSelector-Setup-0.4.0.exe` from the
    [Releases](https://github.com/mperreir/WiFiBandSelector/releases) page.
 2. If Windows shows "Windows protected your PC", click **More info** and then **Run anyway**
    (the executable is not code-signed).
 3. Run the file, answer **Yes** to the UAC prompt and then **Finish**.
 4. The .NET 8 Desktop Runtime is downloaded and installed automatically if needed (an Internet
    connection is required). Otherwise use
-   `WiFiBandSelector-Setup-0.3.2.exe /RUNTIME=C:\path\to\windowsdesktop-runtime-win-x64.exe`.
+   `WiFiBandSelector-Setup-0.4.0.exe /RUNTIME=C:\path\to\windowsdesktop-runtime-win-x64.exe`.
 5. A Wi-Fi icon appears near the clock; the application starts at every logon, for all accounts.
    A **WiFiBandSelector** shortcut is also available in the Start menu.
 
@@ -37,10 +37,13 @@ Click the icon (left or right click) to open the menu:
 
 - header: selected adapter, current setting and the band actually associated;
 - **Preferred band**: soft preference, both bands remain allowed;
-- **Lock a band**: strict setting, offered only when the driver exposes it;
+- **Lock a band**: strict setting, offered when the driver declares a lock or per-band radio
+  modes (on RTL8852BE, locking to 5 GHz disables the 2.4 GHz radio mode);
 - **Roaming**: aggressiveness, with a reset to the driver default;
 - **Power saving**: radio power saving, when the driver exposes it (e.g. `LowPowerEnable` on
-  MediaTek); a soft reconnect follows the change, and the driver default is offered as a reset;
+  MediaTek); a soft reconnect follows the change, and the driver default is offered as a reset.
+  A vendor value such as Realtek `LpsEn` is labelled as such, and the adapter is restarted so the
+  driver reads it;
 - **Reconnect now**, **Start with Windows**, **Undo last change**;
 - **Diagnostic...**, **Log...**, **About**, **Exit**.
 
@@ -49,11 +52,13 @@ In French these entries are **Bande préférée**, **Verrouiller une bande**, **
 **Annuler la dernière modification**, **Diagnostic…**, **Journal…**, **À propos** and **Quitter**.
 
 Wake-on-LAN and transmit power are deliberately not exposed: they are filtered out as unrelated to
-radio power saving. The menu only contains the settings the driver actually declares.
+radio power saving. The menu only contains settings present in the adapter's registry key; a vendor
+value outside the driver `enum` is labelled as such.
 
 After a lock, the application checks that the connection comes back within 30 seconds; otherwise
-it restores the previous value and shows a warning. It also refuses to lock a band that is absent
-from a non-empty network scan.
+it restores the previous values and shows a warning. It also refuses to lock a band that is absent
+from a non-empty network scan. A protocol-based lock records both radio-mode values, so undo puts
+the opposite band back exactly as it was.
 
 If the icon says "Restart as administrator" ("Relancer en administrateur"), the menu is read-only:
 registry writes require the elevated rights provided by the scheduled task.
@@ -73,9 +78,9 @@ For a headless report:
 The report lists the adapter, its driver version, date, INF, provider and hardware ID, the
 recognized families, the associated band, all `enum` values of the driver, the parameters without
 an `enum` (including the current and default values) and the adapter registry values that are not
-declared as parameters. Those last two sections expose vendor switches that never appear in the
-menu, such as Realtek power saving. An adapter without a band keyword is reported as
-"unsupported": that is a normal result, not a bug.
+declared as parameters. Those last two sections expose vendor switches: a known one such as
+Realtek `LpsEn` is offered under **Power saving**, the others stay report-only. An adapter without
+a band keyword is reported as "unsupported": that is a normal result, not a bug.
 
 For a headless write (support only, requires elevation):
 
@@ -84,19 +89,22 @@ For a headless write (support only, requires elevation):
 ```
 
 The family is `preference`, `lock`, `roaming` or `powersaving` (the French aliases `préférence`,
-`verrou`, `itinérance` and `économie` are also accepted); the code comes from the report. The result (`Applied`,
-`Refused`, ...) is written to the file; exit code `0` means success, `1` means failure.
+`verrou`, `itinérance` and `économie` are also accepted); the code comes from the report. For a
+protocol-based lock the code is `2.4`, `5`, `6` or `all`. The result (`Applied`, `Refused`, ...) is
+written to the file; exit code `0` means success, `1` means failure.
 
 ## Known limitations
 
-- **Realtek RTL8852BE**: the observed driver exposes `PreferBand` and `RegRoamLevel` but no hard
-  band lock and no power-saving `enum`; the report shows whether another driver package adds them.
+- **Realtek RTL8852BE**: `PreferBand` and `RegRoamLevel` are native. The hard lock is built from
+  `WifiProtocol_2g`/`WifiProtocol_5g`: locking to a band disables the other band's radio mode.
+  The undocumented `LpsEn` value is exposed under **Power saving** (`0` = off); it is not a driver
+  `enum`, so the menu labels it as a vendor value.
 - **Intel AX211**: no usable lock (`Wireless Mode` would reduce throughput); only the preference
   is offered.
 - **Roaming**: without several access points on the same SSID, this setting has no effect.
-- RTL8852BE Wi-Fi instability is often caused by the driver or power saving. Driver updates are out
-  of scope, but radio power saving is now available in the **Power saving** menu when the driver
-  declares it (U-APSD and selective suspend are still not covered).
+- RTL8852BE instability is often caused by the driver or the low-power state. Driver updates are
+  out of scope; `LpsEn = 0` can be set from **Power saving** and the adapter is restarted. Other
+  vendor switches (U-APSD, selective suspend) are still not covered.
 - A driver update may reset values: the application re-reads the registry each time the menu opens.
 - A preference stays a preference: the driver may choose another band when the signal is weak.
 - The connection drops briefly when a change is applied (a few seconds in lock mode).
@@ -120,8 +128,8 @@ missing, then runs `makensis`. Output: `dist\WiFiBandSelector-Setup-<version>.ex
   hold all user-facing strings. Add the same key to both files, then reference it through the
   generated `Strings` class; use `FormatWith(...)` for templates with `{0}` placeholders.
 - `tools\fixtures\*.json`: registry snapshots replayed by the tests (MediaTek, Intel, Realtek,
-  exotic adapter, adapter without bands). The Realtek fixture is still to be confirmed with the
-  real INF.
+  exotic adapter, adapter without bands). The Realtek fixture mirrors the 6001.15.164.600 report
+  received in December 2026.
 - `installer\setup.nsi`: writes the scheduled-task XML in UTF-16 with BOM using the real install
   path, line by line — an NSIS variable is limited to 1024 characters and would truncate it.
 

@@ -45,6 +45,22 @@ public sealed class LocalizationTests
         Assert.Equal(reportTemplate, Strings.ReportPowerSaving.Trim());
     }
 
+    [Theory]
+    [InlineData("fr-FR", "Seulement 5 GHz", "Toutes les bandes (déverrouiller)",
+        "État basse consommation Realtek", "Basse consommation désactivée (0)")]
+    [InlineData("en-US", "Only 5 GHz", "All bands (unlock)",
+        "Realtek low power state", "Low power state off (0)")]
+    public void Protocol_lock_and_vendor_power_labels_are_localized(
+        string culture, string lockOnly, string unlock, string vendorTitle, string vendorOff)
+    {
+        using var scope = new UiCultureScope(culture);
+
+        Assert.Equal(lockOnly, Strings.MenuLockOnly.FormatWith(BandInfo.Describe(Band.Band5)));
+        Assert.Equal(unlock, Strings.MenuLockAllBands);
+        Assert.Equal(vendorTitle, Strings.PowerSavingRealtekTitle);
+        Assert.Equal(vendorOff, Strings.VendorPowerSavingOff);
+    }
+
     [Fact]
     public void Classification_notes_are_localized()
     {

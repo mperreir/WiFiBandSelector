@@ -98,7 +98,7 @@ public static class Diagnostics
         AdapterCapabilities caps;
         try
         {
-            caps = SettingClassifier.Classify(snapshot.Params);
+            caps = SettingClassifier.Classify(snapshot.Params, snapshot.RegistryValues);
         }
         catch (Exception ex)
         {

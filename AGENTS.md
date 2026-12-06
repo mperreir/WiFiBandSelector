@@ -54,3 +54,10 @@ returned by `git credential fill`.
 - Windows PowerShell 5.1 misreads BOM-less UTF-8 scripts containing accented characters: keep the
   BOM on resource-generator scripts.
 - `PublishSingleFile` embeds satellite assemblies: the `fr` resources need no installer change.
+- Two documented exceptions to enum-only discovery:
+  - A hard lock can be assembled from per-band radio mode parameters (Realtek
+    `WifiProtocol_2g`/`WifiProtocol_5g`, `0` = disabled). Locking disables the opposite band's mode;
+    both keywords go into the Undo backup.
+  - Realtek `LpsEn` is exposed under Power saving (`0` = off, `2` = observed default). Write it with
+    the registry value's existing kind (`TryWrite` preserves DWORD) and restart the adapter so the
+    driver reads it.

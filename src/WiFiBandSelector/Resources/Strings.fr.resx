@@ -204,7 +204,7 @@
   <data name="AboutText" xml:space="preserve">
     <value>WiFiBandSelector {0}
 
-Change la bande Wi-Fi de la carte en deux clics : préférence souple, verrouillage, itinérance.
+Change la bande Wi-Fi de la carte en deux clics : préférence souple, verrouillage, itinérance, économie d&apos;énergie.
 
 L&apos;application ne fait qu&apos;écrire les réglages que le pilote expose déjà. Aucun pilote n&apos;est modifié, aucune donnée n&apos;est envoyée.
 
@@ -609,5 +609,35 @@ Journal : {1}</value>
   </data>
   <data name="ReportPowerSaving" xml:space="preserve">
     <value>  Économie d'énergie : {0}</value>
+  </data>
+  <data name="MenuLockOnly" xml:space="preserve">
+    <value>Seulement {0}</value>
+  </data>
+  <data name="MenuLockAllBands" xml:space="preserve">
+    <value>Toutes les bandes (déverrouiller)</value>
+  </data>
+  <data name="LockProtocolTitle" xml:space="preserve">
+    <value>Mode radio par bande</value>
+  </data>
+  <data name="NoteProtocolLock" xml:space="preserve">
+    <value>{0} utilisé pour verrouiller une bande en désactivant l'autre</value>
+  </data>
+  <data name="PowerSavingRealtekTitle" xml:space="preserve">
+    <value>État basse consommation Realtek</value>
+  </data>
+  <data name="VendorPowerSavingOff" xml:space="preserve">
+    <value>Basse consommation désactivée (0)</value>
+  </data>
+  <data name="VendorPowerSavingOn" xml:space="preserve">
+    <value>Valeur du pilote (2)</value>
+  </data>
+  <data name="VendorPowerSavingCurrent" xml:space="preserve">
+    <value>Valeur actuelle ({0})</value>
+  </data>
+  <data name="MenuVendorPowerSavingTip" xml:space="preserve">
+    <value>Valeur constructeur absente du Gestionnaire de périphériques ; « Basse consommation désactivée » est le réglage recommandé.</value>
+  </data>
+  <data name="NoteVendorPowerSaving" xml:space="preserve">
+    <value>{0} — « {1} » utilisé pour l'économie d'énergie (non déclaré par le pilote)</value>
   </data>
 </root>

@@ -81,6 +81,19 @@ public sealed class BandController
                     if (setting is null)
                         continue;
 
+                    if (setting.ProtocolLock is { } protocol)
+                    {
+                        foreach (var sw in protocol.Switches)
+                        {
+                            var current = key.GetValue(sw.Keyword)?.ToString();
+                            if (current is not null)
+                                sw.CurrentValue = current;
+                        }
+
+                        setting.CurrentCode = protocol.Evaluate();
+                        continue;
+                    }
+
                     var value = key.GetValue(setting.Keyword)?.ToString();
                     if (value is not null)
                         setting.CurrentCode = value;
@@ -106,6 +119,15 @@ public sealed class BandController
             return new ApplyOutcome(
                 ApplyStatus.Failed, Strings.NoSettingForFamily.FormatWith(SettingClassifier.FamilyName(family)));
 
+        // The protocol lock is addressed by band ("5"), not by a driver code. Accept
+        // the same aliases as the documentation ("5g", "2,4", ...).
+        if (setting.ProtocolLock is not null
+            && !string.Equals(code, ProtocolLock.AllCode, StringComparison.OrdinalIgnoreCase)
+            && ProtocolLock.BandFromCode(code) is Band requestedBand)
+        {
+            code = ProtocolLock.BandCode(requestedBand);
+        }
+
         var choice = setting.WithCode(code);
         if (choice is null)
             return new ApplyOutcome(ApplyStatus.Failed, Strings.InvalidDriverValue);
@@ -123,7 +145,15 @@ public sealed class BandController
         var backup = CaptureBackup(Strings.ChangeDescription.FormatWith(FamilyLabel(family), choice.DisplayLabel));
 
         progress?.Report(Strings.ProgressWriting);
-        if (!TryWrite(setting.Keyword, code, out var error))
+        if (setting.ProtocolLock is { } protocol)
+        {
+            if (!WriteProtocolLock(protocol, choice.Band, out var protocolError))
+            {
+                Logger.Write(Strings.LogWriteFailed.FormatWith(setting.Keyword, code, protocolError));
+                return new ApplyOutcome(ApplyStatus.Failed, protocolError ?? Strings.WriteRejected);
+            }
+        }
+        else if (!TryWrite(setting.Keyword, code, out var error))
         {
             Logger.Write(Strings.LogWriteFailed.FormatWith(setting.Keyword, code, error));
             return new ApplyOutcome(ApplyStatus.Failed, error ?? Strings.WriteRejected);
@@ -143,9 +173,21 @@ public sealed class BandController
 
         if (family == SettingFamily.PowerSaving)
         {
-            // The driver only picks up the new value after a reconnect; no band
-            // verification is possible here, so no automatic rollback either.
-            ApplySoftReconnect(progress);
+            // An enum is picked up by a reconnect. A vendor registry value such as
+            // LpsEn is only read when the driver initialises the adapter, so restart it.
+            if (setting.IsRaw)
+            {
+                progress?.Report(Strings.ProgressRestarting);
+                if (!RestartAdapter())
+                    ApplySoftReconnect(progress);
+
+                WaitForBand(null, 30000);
+            }
+            else
+            {
+                ApplySoftReconnect(progress);
+            }
+
             Logger.Write(Strings.LogPowerSaving.FormatWith(setting.Keyword, code, choice.DisplayLabel));
             return new ApplyOutcome(
                 ApplyStatus.Applied,
@@ -269,7 +311,21 @@ public sealed class BandController
         foreach (var family in Families)
         {
             var setting = Capabilities.For(family);
-            if (setting is not null && setting.CurrentCode.Length > 0)
+            if (setting is null)
+                continue;
+
+            if (setting.ProtocolLock is { } protocol)
+            {
+                foreach (var sw in protocol.Switches)
+                {
+                    if (sw.CurrentValue.Length > 0)
+                        values[sw.Keyword] = sw.CurrentValue;
+                }
+
+                continue;
+            }
+
+            if (setting.CurrentCode.Length > 0)
                 values[setting.Keyword] = setting.CurrentCode;
         }
 
@@ -296,6 +352,21 @@ public sealed class BandController
         return ok;
     }
 
+    private bool WriteProtocolLock(ProtocolLock protocol, Band? target, out string? error)
+    {
+        foreach (var sw in protocol.Switches)
+        {
+            var enable = target is null || sw.Band == target.Value;
+            var code = enable ? sw.EnableCode : sw.DisableCode;
+
+            if (!TryWrite(sw.Keyword, code, out error))
+                return false;
+        }
+
+        error = null;
+        return true;
+    }
+
     private bool TryWrite(string keyword, string code, out string? error)
     {
         error = null;
@@ -310,7 +381,34 @@ public sealed class BandController
                 return false;
             }
 
-            key.SetValue(keyword, code, RegistryValueKind.String);
+            // Keep the type the driver already uses: a DWORD vendor value must not
+            // become a string, and a string enum must stay a string.
+            var kind = RegistryValueKind.String;
+            try
+            {
+                var existing = key.GetValueKind(keyword);
+                if (existing is RegistryValueKind.String or RegistryValueKind.ExpandString
+                    or RegistryValueKind.DWord or RegistryValueKind.QWord)
+                    kind = existing;
+            }
+            catch (IOException)
+            {
+                // Value absent: the driver expects a string for declared parameters.
+            }
+
+            object value = code;
+            if (kind is RegistryValueKind.DWord or RegistryValueKind.QWord)
+            {
+                if (!long.TryParse(code, out var number))
+                {
+                    error = Strings.InvalidDriverValue;
+                    return false;
+                }
+
+                value = kind == RegistryValueKind.DWord ? unchecked((int)number) : number;
+            }
+
+            key.SetValue(keyword, value, kind);
             key.Flush();
 
             var readBack = key.GetValue(keyword)?.ToString();

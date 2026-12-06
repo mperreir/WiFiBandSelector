@@ -85,11 +85,11 @@ internal sealed class TrayContext : ApplicationContext
             if (_controller is null ||
                 !string.Equals(_controller.Snapshot.KeyPath, chosen.KeyPath, StringComparison.OrdinalIgnoreCase))
             {
-                _controller = new BandController(chosen, SettingClassifier.Classify(chosen.Params), _settings);
+                _controller = new BandController(chosen, SettingClassifier.Classify(chosen.Params, chosen.RegistryValues), _settings);
             }
             else
             {
-                _controller.Capabilities = SettingClassifier.Classify(chosen.Params);
+                _controller.Capabilities = SettingClassifier.Classify(chosen.Params, chosen.RegistryValues);
             }
 
             if (!string.Equals(_settings.AdapterKeyPath, chosen.KeyPath, StringComparison.OrdinalIgnoreCase))
@@ -310,14 +310,21 @@ internal sealed class TrayContext : ApplicationContext
                 powerMenu.DropDownItems.Add(item);
             }
 
-            var defaultChoice = caps.PowerSaving.FindDefault();
-            if (defaultChoice is not null)
+            if (caps.PowerSaving.IsRaw)
             {
-                powerMenu.DropDownItems.Add(new ToolStripSeparator());
-                var item = new ToolStripMenuItem(Strings.MenuDriverDefault.FormatWith(defaultChoice.DisplayLabel));
-                var code = defaultChoice.Code;
-                item.Click += async (_, _) => await ApplyAsync(SettingFamily.PowerSaving, code);
-                powerMenu.DropDownItems.Add(item);
+                powerMenu.ToolTipText = Strings.MenuVendorPowerSavingTip;
+            }
+            else
+            {
+                var defaultChoice = caps.PowerSaving.FindDefault();
+                if (defaultChoice is not null)
+                {
+                    powerMenu.DropDownItems.Add(new ToolStripSeparator());
+                    var item = new ToolStripMenuItem(Strings.MenuDriverDefault.FormatWith(defaultChoice.DisplayLabel));
+                    var code = defaultChoice.Code;
+                    item.Click += async (_, _) => await ApplyAsync(SettingFamily.PowerSaving, code);
+                    powerMenu.DropDownItems.Add(item);
+                }
             }
 
             _menu.Items.Add(powerMenu);
